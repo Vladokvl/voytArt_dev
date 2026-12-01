@@ -178,6 +178,8 @@ export async function deleteAuthorAction(id: number): Promise<void> {
       },
       products: {
         select: {
+          coverUrl: true,
+          coverPublicId: true,
           images: { select: { url: true, publicId: true } },
         },
       },
@@ -209,30 +211,36 @@ export async function deleteAuthorAction(id: number): Promise<void> {
 
   const deleteTasks: Promise<void>[] = [];
 
-  const authorPhotoPublicId = author.photoPublicId ?? (author.photoUrl ? getPublicIdFromCloudinaryUrl(author.photoUrl) : null);
+  function resolvePublicId(publicId?: string | null, url?: string | null): string | null {
+    if (publicId && publicId.trim().length > 0) return publicId.trim();
+    if (url && url.trim().length > 0) return getPublicIdFromCloudinaryUrl(url);
+    return null;
+  }
+
+  const authorPhotoPublicId = resolvePublicId(author.photoPublicId, author.photoUrl);
   if (authorPhotoPublicId) {
     deleteTasks.push(deleteAsset(authorPhotoPublicId, "image").catch(() => undefined));
   }
 
-  const authorBgPhotoPublicId = author.bgPhotoPublicId ?? (author.bgPhotoUrl ? getPublicIdFromCloudinaryUrl(author.bgPhotoUrl) : null);
+  const authorBgPhotoPublicId = resolvePublicId(author.bgPhotoPublicId, author.bgPhotoUrl);
   if (authorBgPhotoPublicId) {
     deleteTasks.push(deleteAsset(authorBgPhotoPublicId, "image").catch(() => undefined));
   }
 
   for (const collection of author.collections) {
-    const collPublicId = collection.coverPhotoPublicId ?? (collection.coverPhotoUrl ? getPublicIdFromCloudinaryUrl(collection.coverPhotoUrl) : null);
+    const collPublicId = resolvePublicId(collection.coverPhotoPublicId, collection.coverPhotoUrl);
     if (collPublicId) {
       deleteTasks.push(deleteAsset(collPublicId, "image").catch(() => undefined));
     }
   }
 
   for (const painting of author.paintings) {
-    const paintingCoverPublicId = painting.coverPublicId ?? (painting.coverUrl ? getPublicIdFromCloudinaryUrl(painting.coverUrl) : null);
+    const paintingCoverPublicId = resolvePublicId(painting.coverPublicId, painting.coverUrl);
     if (paintingCoverPublicId) {
       deleteTasks.push(deleteAsset(paintingCoverPublicId, "image").catch(() => undefined));
     }
     for (const media of painting.media) {
-      const mediaPublicId = media.publicId ?? getPublicIdFromCloudinaryUrl(media.url);
+      const mediaPublicId = resolvePublicId(media.publicId, media.url);
       if (mediaPublicId) {
         const resourceType = media.type === "VIDEO" ? "video" : "image";
         deleteTasks.push(deleteAsset(mediaPublicId, resourceType).catch(() => undefined));
@@ -241,8 +249,12 @@ export async function deleteAuthorAction(id: number): Promise<void> {
   }
 
   for (const product of author.products) {
+    const productCoverPublicId = resolvePublicId(product.coverPublicId, product.coverUrl);
+    if (productCoverPublicId) {
+      deleteTasks.push(deleteAsset(productCoverPublicId, "image").catch(() => undefined));
+    }
     for (const image of product.images) {
-      const imagePublicId = image.publicId ?? getPublicIdFromCloudinaryUrl(image.url);
+      const imagePublicId = resolvePublicId(image.publicId, image.url);
       if (imagePublicId) {
         deleteTasks.push(deleteAsset(imagePublicId, "image").catch(() => undefined));
       }

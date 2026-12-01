@@ -27,6 +27,7 @@ export type CartItem = {
   variantId?: number | null;
   variantTitle?: string | null;
   quantity: number;
+  maxStock?: number;
 };
 
 type CartContextType = {
@@ -141,13 +142,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const variant =
             item.variantId != null ? p.variants?.find((v) => v.id === item.variantId) : null;
           const maxStock = variant ? variant.stock : (p.stock ?? 999);
-          const qty = Math.min(item.quantity, Math.max(1, maxStock));
+          if (maxStock <= 0) return [];
+
+          const qty = Math.min(item.quantity, maxStock);
+          const effectivePrice = variant?.price ?? p.price;
           return [
             {
               ...item,
-              quantity: qty,
-              variantTitle: variant ? variant.title : item.variantTitle,
-              product: { ...p },
+              quantity: Math.max(1, qty),
+              maxStock,
+              variantTitle: variant ? (item.variantTitle ?? variant.title) : item.variantTitle,
+              product: {
+                ...p,
+                price: effectivePrice,
+              },
             },
           ];
         });
@@ -197,8 +205,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (existingIdx > -1) {
         nextCart = currentCart.map((item, idx) => {
           if (idx === existingIdx) {
-            const updatedQty = Math.min(maxStock, item.quantity + addQty);
-            return { ...item, quantity: updatedQty };
+            const effectiveMaxStock = maxStock ?? item.maxStock ?? 999;
+            const updatedQty = Math.min(effectiveMaxStock, item.quantity + addQty);
+            return { ...item, maxStock: effectiveMaxStock, quantity: updatedQty };
           }
           return item;
         });
@@ -210,6 +219,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             variantId: targetVariantId,
             variantTitle: targetVariantTitle,
             quantity: Math.min(maxStock, addQty),
+            maxStock,
           },
         ];
       }
@@ -224,12 +234,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const currentCart = getSnapshot();
     if (index < 0 || index >= currentCart.length) return;
 
+    const targetItem = currentCart[index];
+    if (!targetItem) return;
+
+    const variant =
+      targetItem.variantId != null
+        ? targetItem.product.variants?.find((v) => v.id === targetItem.variantId)
+        : null;
+    const maxStock = variant
+      ? variant.stock
+      : (targetItem.maxStock ?? targetItem.product.stock ?? 999);
+
     const nextCart = currentCart
       .map((item, idx) => {
         if (idx === index) {
           const newQty = item.quantity + delta;
           if (newQty <= 0) return null;
-          return { ...item, quantity: newQty };
+          if (delta > 0 && newQty > maxStock) return item;
+          return { ...item, quantity: Math.min(newQty, maxStock) };
         }
         return item;
       })

@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight, ShoppingBag, ArrowRight, ArrowLeft, Check, ChevronLeft } from "lucide-react";
 import { useCart } from "~/context/CartContext";
 import { getOptimizedImageUrl } from "~/lib/cloudinary-optimize";
@@ -78,6 +79,7 @@ export default function ProductView({
 }) {
   const { addToCart } = useCart();
   const { t, locale, getLocalizedHref } = useTranslation();
+  const router = useRouter();
 
   // Consolidate images (cover + gallery)
   const allImages = useMemo(() => {
@@ -149,6 +151,7 @@ export default function ProductView({
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
+    if (hasVariants && !selectedVariant) return;
 
     addToCart({
       product: {
@@ -337,7 +340,7 @@ export default function ProductView({
                       <span>{localizedVariantTitle}</span>
                       {v.price && v.price !== product.price && (
                         <span style={{ fontSize: "0.8rem", marginLeft: "0.35rem", opacity: 0.85 }}>
-                          ({v.price.toLocaleString("en-US")} €)
+                          ({formatLocalizedPrice(v.price, locale)})
                         </span>
                       )}
                     </button>
@@ -460,6 +463,11 @@ export default function ProductView({
             title={t("shop.youMayAlsoLike")}
             products={relatedProducts}
             onAddToCart={(relProduct) => {
+              if (relProduct.variants && relProduct.variants.length > 0) {
+                router.push(getLocalizedHref(`/shop/${relProduct.id}`));
+                return;
+              }
+              if (relProduct.stock <= 0) return;
               addToCart({
                 product: {
                   id: relProduct.id,

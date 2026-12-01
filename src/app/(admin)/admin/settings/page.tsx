@@ -3,6 +3,7 @@ import { db } from "~/lib/db";
 import { getCachedSiteSettings, getCachedTranslations } from "~/lib/site-settings";
 import { isResendConfigured } from "~/lib/email/resend";
 import { siteUrl } from "~/lib/site-url";
+import { getPreviewToken } from "~/lib/preview";
 import SettingsForm from "./_SettingsForm";
 import type { VersionItem } from "./_VersionsModal";
 
@@ -46,6 +47,7 @@ export default async function SettingsPage() {
         initialTranslations={translations}
         initialVersions={versions}
         siteUrl={siteUrl}
+        previewToken={getPreviewToken()}
         initialNotifyEmail={settings.notifyEmail}
         initialSenderEmail={settings.senderEmail}
         initialNotifyOnOrders={settings.notifyOnOrders}

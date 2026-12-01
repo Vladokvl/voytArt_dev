@@ -878,7 +878,8 @@ export default function HeroDesktop() {
     };
 
     let lastWheelTriggerTime = 0;
-    const WHEEL_COOLDOWN_MS = 550;
+    const MIN_WHEEL_COOLDOWN_MS = 250;
+    const STANDARD_WHEEL_COOLDOWN_MS = 380;
 
     const handleHeroWheel = (e: WheelEvent) => {
       const footerEl = document.querySelector("footer");
@@ -892,14 +893,16 @@ export default function HeroDesktop() {
 
       e.preventDefault();
 
-      if (Math.abs(e.deltaY) < 10) return;
+      const absDelta = Math.abs(e.deltaY);
+      if (absDelta < 8) return;
 
       const now = performance.now();
-      if (now - lastWheelTriggerTime < WHEEL_COOLDOWN_MS) {
+      const cooldown = absDelta > 60 ? MIN_WHEEL_COOLDOWN_MS : STANDARD_WHEEL_COOLDOWN_MS;
+      if (now - lastWheelTriggerTime < cooldown) {
         return;
       }
 
-      // 1 чітке прокручування = рівно 1 секція
+      // 1 чітке прокручування = перехід до наступної секції
       if (e.deltaY > 0 && targetIndexRef.current < TOTAL_SECTIONS - 1) {
         lastWheelTriggerTime = now;
         goToSection(targetIndexRef.current + 1);

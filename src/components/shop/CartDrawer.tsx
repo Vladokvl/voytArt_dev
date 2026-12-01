@@ -2,12 +2,14 @@
 
 import { useState, useTransition, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { X, ShoppingBag, Trash2, ArrowRight, ArrowLeft, Check, Truck, Loader2 } from "lucide-react";
 import { useCart } from "~/context/CartContext";
 import { getOptimizedImageUrl } from "~/lib/cloudinary-optimize";
 import { createOrderAction } from "~/app/(site)/[locale]/shop/_actions/checkout";
 import styles from "./CartDrawer.module.scss";
 import { useTranslation } from "~/context/LanguageContext";
+import { formatLocalizedPrice } from "~/lib/i18n";
 
 export default function CartDrawer() {
   const {
@@ -60,6 +62,7 @@ export default function CartDrawer() {
   const [step, setStep] = useState<"cart" | "form" | "success">("cart");
   const [orderNumber, setOrderNumber] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [honeypot, setHoneypot] = useState<string>("");
   const [isPending, startTransition] = useTransition();
 
   const [formData, setFormData] = useState({
@@ -97,6 +100,7 @@ export default function CartDrawer() {
           deliveryAddress: formData.address.trim(),
           comment: formData.comment.trim() || undefined,
           locale: locale === "en" ? ("en" as const) : ("uk" as const),
+          website: honeypot || undefined,
           totalAmount: totalPrice,
           items: cart.map((item) => ({
             productId: item.product.id,
@@ -259,7 +263,7 @@ export default function CartDrawer() {
                             </div>
 
                             <div className={styles.itemPrice}>
-                              {(itemPrice * item.quantity).toLocaleString("en-US")} €
+                              {formatLocalizedPrice(itemPrice * item.quantity, locale)}
                             </div>
                           </div>
                         </div>
@@ -274,6 +278,23 @@ export default function CartDrawer() {
           {/* 2. CHECKOUT FORM VIEW */}
           {step === "form" && (
             <form id="checkout-form" onSubmit={handleSubmitOrder} className={styles.checkoutForm}>
+              {/* Anti-bot Honeypot field */}
+              <div
+                aria-hidden="true"
+                style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", overflow: "hidden" }}
+              >
+                <label htmlFor="checkout-website">Website</label>
+                <input
+                  id="checkout-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </div>
+
               {errorMessage && (
                 <div className={styles.errorAlert} role="alert">
                   {errorMessage}
@@ -401,7 +422,7 @@ export default function CartDrawer() {
           <footer className={styles.footer}>
             <div className={styles.summaryRow}>
               <span className={styles.subtotalLabel}>{t("cart.subtotal")}</span>
-              <span className={styles.subtotalValue}>{totalPrice.toLocaleString("en-US")} €</span>
+              <span className={styles.subtotalValue}>{formatLocalizedPrice(totalPrice, locale)}</span>
             </div>
 
             {step === "cart" && (
@@ -416,24 +437,51 @@ export default function CartDrawer() {
             )}
 
             {step === "form" && (
-              <button
-                type="submit"
-                form="checkout-form"
-                disabled={isPending}
-                className={styles.primaryActionBtn}
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 size={18} className={styles.spinner} />
-                    <span>{t("cart.processing")}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{t("cart.placeOrder")}</span>
-                    <ArrowRight size={18} />
-                  </>
-                )}
-              </button>
+              <>
+                <button
+                  type="submit"
+                  form="checkout-form"
+                  disabled={isPending}
+                  className={styles.primaryActionBtn}
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 size={18} className={styles.spinner} />
+                      <span>{t("cart.processing")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{t("cart.placeOrder")}</span>
+                      <ArrowRight size={18} />
+                    </>
+                  )}
+                </button>
+                <p style={{ margin: "10px 0 0", fontSize: "11px", color: "#888", textAlign: "center", lineHeight: "1.4" }}>
+                  {locale === "en" ? (
+                    <>
+                      By placing an order, you agree to our{" "}
+                      <Link href={`/${locale}/terms`} onClick={handleModalClose} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                        Terms & Conditions
+                      </Link>{" "}
+                      and{" "}
+                      <Link href={`/${locale}/privacy`} onClick={handleModalClose} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                        Privacy Policy
+                      </Link>.
+                    </>
+                  ) : (
+                    <>
+                      Оформлюючи замовлення, ви погоджуєтесь з{" "}
+                      <Link href={`/${locale}/terms`} onClick={handleModalClose} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                        Умовами оферти
+                      </Link>{" "}
+                      та{" "}
+                      <Link href={`/${locale}/privacy`} onClick={handleModalClose} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                        Політикою конфіденційності
+                      </Link>.
+                    </>
+                  )}
+                </p>
+              </>
             )}
           </footer>
         )}

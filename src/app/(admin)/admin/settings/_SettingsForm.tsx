@@ -24,6 +24,7 @@ interface SettingsFormProps {
   initialNotifyOnInquiries: boolean;
   initialNotifyCustomerOnOrder: boolean;
   isResendConfigured: boolean;
+  previewToken?: string;
 }
 
 const sectionTitles: Record<string, string> = {
@@ -93,6 +94,7 @@ export default function SettingsForm({
   initialNotifyOnInquiries,
   initialNotifyCustomerOnOrder,
   isResendConfigured,
+  previewToken,
 }: SettingsFormProps) {
   const [activeTab, setActiveTab] = useState<"general" | "email">("general");
 
@@ -135,7 +137,7 @@ export default function SettingsForm({
         ? window.location.origin
         : siteUrl;
     const base = origin.replace(/\/+$/, "");
-    const previewUrl = `${base}/?preview=voytart`;
+    const previewUrl = previewToken ? `${base}/?preview=${previewToken}` : `${base}/?preview=true`;
     void navigator.clipboard.writeText(previewUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);

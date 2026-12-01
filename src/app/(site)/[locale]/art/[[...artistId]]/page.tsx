@@ -7,31 +7,49 @@ import JsonLd from "~/components/seo/JsonLd";
 import { db } from "~/lib/db";
 import { parseIdParam } from "~/lib/parse-id";
 import { checkComingSoonGuard } from "~/lib/site-settings";
+import { siteUrl } from "~/lib/site-url";
 import styles from "./art.module.scss";
 import { type Metadata } from "next";
 import { Suspense } from "react";
 
 export async function generateMetadata({
+  params,
   searchParams,
 }: {
+  params?: Promise<{ locale?: string }>;
   searchParams: Promise<{ artist?: string; collection?: string }>;
 }): Promise<Metadata> {
+  const resolvedParams = params ? await params : undefined;
+  const locale = resolvedParams?.locale ?? "uk";
+  const isEn = locale === "en";
   const { artist, collection } = await searchParams;
+
+  const alternates = {
+    canonical: `${siteUrl}/${locale}/art`,
+    languages: {
+      "en-US": `${siteUrl}/en/art`,
+      "uk-UA": `${siteUrl}/uk/art`,
+    },
+  };
 
   if (artist) {
     const artistId = parseIdParam(artist);
     const author = artistId
       ? await db.author.findUnique({
           where: { id: artistId },
-          select: { firstName: true, lastName: true, bio: true, photoUrl: true },
+          select: { firstName: true, firstNameUk: true, lastName: true, lastNameUk: true, bio: true, bioUk: true, photoUrl: true },
         })
       : null;
     if (author) {
-      const name = `${author.firstName} ${author.lastName}`;
-      const desc = author.bio ?? `Original contemporary paintings and collections by ${name}.`;
+      const fName = isEn ? author.firstName : (author.firstNameUk ?? author.firstName);
+      const lName = isEn ? author.lastName : (author.lastNameUk ?? author.lastName);
+      const name = `${fName} ${lName}`.trim();
+      const rawBio = isEn ? author.bio : (author.bioUk ?? author.bio);
+      const desc = rawBio ?? (isEn ? `Original contemporary paintings and collections by ${name}.` : `Оригінальні картини та колекції сучасного мистецтва від ${name}.`);
       return {
-        title: `${name} — Artworks & Paintings`,
+        title: isEn ? `${name} — Artworks & Paintings` : `${name} — Картини та арт-роботи`,
         description: desc,
+        alternates,
         openGraph: {
           title: `${name} — VoytArt Gallery`,
           description: desc,
@@ -50,21 +68,29 @@ export async function generateMetadata({
           where: { id: collectionId },
           select: {
             title: true,
+            titleUk: true,
             coverPhotoUrl: true,
-            author: { select: { firstName: true, lastName: true } },
+            author: { select: { firstName: true, firstNameUk: true, lastName: true, lastNameUk: true } },
           },
         })
       : null;
     if (coll) {
-      const desc = `Art collection "${coll.title}" by ${coll.author.firstName} ${coll.author.lastName}.`;
+      const collTitle = isEn ? coll.title : (coll.titleUk ?? coll.title);
+      const fName = isEn ? coll.author.firstName : (coll.author.firstNameUk ?? coll.author.firstName);
+      const lName = isEn ? coll.author.lastName : (coll.author.lastNameUk ?? coll.author.lastName);
+      const authorName = `${fName} ${lName}`.trim();
+      const desc = isEn
+        ? `Art collection "${collTitle}" by ${authorName}.`
+        : `Художня колекція «${collTitle}» автора ${authorName}.`;
       return {
-        title: `Collection: ${coll.title} — ${coll.author.firstName} ${coll.author.lastName}`,
+        title: isEn ? `Collection: ${collTitle} — ${authorName}` : `Колекція: ${collTitle} — ${authorName}`,
         description: desc,
+        alternates,
         openGraph: {
-          title: `Collection: ${coll.title}`,
+          title: `Collection: ${collTitle}`,
           description: desc,
           images: coll.coverPhotoUrl
-            ? [{ url: coll.coverPhotoUrl, width: 1200, height: 630, alt: coll.title }]
+            ? [{ url: coll.coverPhotoUrl, width: 1200, height: 630, alt: collTitle }]
             : [],
         },
       };
@@ -72,11 +98,16 @@ export async function generateMetadata({
   }
 
   return {
-    title: "Art Gallery — Original Paintings & Collections",
-    description: "Explore curated original paintings and contemporary art collections by Ukrainian artists.",
+    title: isEn ? "Art Gallery — Original Paintings & Collections" : "Арт-галерея — Оригінальні картини та колекції",
+    description: isEn
+      ? "Explore curated original paintings and contemporary art collections by Ukrainian artists."
+      : "Оригінальні картини, неон-арт та колекції сучасного українського живопису в онлайн-галереї VoytArt.",
+    alternates,
     openGraph: {
-      title: "VoytArt Gallery — Contemporary Paintings",
-      description: "Explore curated original paintings and contemporary art collections by Ukrainian artists.",
+      title: isEn ? "VoytArt Gallery — Contemporary Paintings" : "VoytArt Gallery — Живопис та сучасне мистецтво",
+      description: isEn
+        ? "Explore curated original paintings and contemporary art collections by Ukrainian artists."
+        : "Оригінальні картини, неон-арт та колекції сучасного українського живопису в онлайн-галереї VoytArt.",
       images: [
         {
           url: "/pagesImages/galleryPageHero.jpg",
@@ -89,7 +120,7 @@ export async function generateMetadata({
   };
 }
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function ArtPage({
   params,
@@ -133,13 +164,15 @@ export default async function ArtPage({
   const safeArtistParam = selectedAuthor ? String(selectedAuthor.id) : null;
 
   // 3. Завантажуємо картини та колекції тільки для валідного автора
+  const paintingWhere = {
+    ...(selectedAuthorId ? { authorId: selectedAuthorId } : { author: { active: true } }),
+    ...(selectedCollectionId ? { collectionId: selectedCollectionId } : {}),
+    ...(isNeonMode ? { hasNeon: true } : {}),
+  };
+
   const [paintings, totalPaintings, collections] = await Promise.all([
     db.painting.findMany({
-      where: {
-        ...(selectedAuthorId ? { authorId: selectedAuthorId } : {}),
-        ...(selectedCollectionId ? { collectionId: selectedCollectionId } : {}),
-        ...(isNeonMode ? { hasNeon: true } : {}),
-      },
+      where: paintingWhere,
       include: {
         author: true,
         media: {
@@ -150,11 +183,7 @@ export default async function ArtPage({
       take: limit,
     }),
     db.painting.count({
-      where: {
-        ...(selectedAuthorId ? { authorId: selectedAuthorId } : {}),
-        ...(selectedCollectionId ? { collectionId: selectedCollectionId } : {}),
-        ...(isNeonMode ? { hasNeon: true } : {}),
-      },
+      where: paintingWhere,
     }),
     selectedAuthorId
       ? db.collection.findMany({

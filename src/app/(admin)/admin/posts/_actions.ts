@@ -111,13 +111,13 @@ export async function deletePostAction(id: number): Promise<void> {
 
   const deleteTasks: Promise<void>[] = [];
 
-  const coverPublicId = post.coverPublicId || (post.coverUrl ? getPublicIdFromCloudinaryUrl(post.coverUrl) : null);
+  const coverPublicId = post.coverPublicId?.trim() ? post.coverPublicId.trim() : (post.coverUrl ? getPublicIdFromCloudinaryUrl(post.coverUrl) : null);
   if (coverPublicId) {
     deleteTasks.push(deleteAsset(coverPublicId, "image"));
   }
 
   for (const media of post.media) {
-    const publicId = media.publicId ?? getPublicIdFromCloudinaryUrl(media.url);
+    const publicId = media.publicId?.trim() ? media.publicId.trim() : getPublicIdFromCloudinaryUrl(media.url);
     if (!publicId) continue;
 
     const resourceType = media.type === "VIDEO" ? "video" : "image";

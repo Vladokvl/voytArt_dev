@@ -20,8 +20,10 @@ export async function loginAction(
   }
 
   try {
+    const rawEmail = formData.get("email");
+    const email = typeof rawEmail === "string" ? rawEmail.toLowerCase().trim() : "";
     await signIn("credentials", {
-      email: formData.get("email"),
+      email,
       password: formData.get("password"),
       redirectTo: "/admin",
     });

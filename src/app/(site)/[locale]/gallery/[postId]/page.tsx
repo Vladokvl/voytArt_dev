@@ -7,24 +7,46 @@ import PostMedia from "~/components/gallery/posts/PostMedia";
 import JsonLd from "~/components/seo/JsonLd";
 import { siteUrl } from "~/lib/site-url";
 import { type Metadata } from "next";
+import { cache } from "react";
+
+import { parseIdParam } from "~/lib/parse-id";
+
+const getGalleryPost = cache(async (numericId: number) => {
+  return db.galleryPost.findUnique({
+    where: { id: numericId },
+    include: { media: { orderBy: { order: "asc" } } },
+  });
+});
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ postId: string; locale?: string }>;
 }): Promise<Metadata> {
-  const { postId } = await params;
-  const post = await db.galleryPost.findUnique({
-    where: { id: Number(postId) },
-    select: { title: true, content: true, coverUrl: true },
-  });
+  const { postId, locale = "uk" } = await params;
+  const isEn = locale === "en";
+  const numericId = parseIdParam(postId);
+  if (!numericId) return {};
+
+  const post = await getGalleryPost(numericId);
   if (!post) return {};
-  const description = post.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 160).trim();
+
+  const postTitle = isEn ? post.title : (post.titleUk ?? post.title);
+  const rawContent = isEn ? post.content : (post.contentUk ?? post.content);
+  const description = rawContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 160).trim();
+
   return {
-    title: `${post.title} | VoytArt Gallery`,
+    title: `${postTitle} | VoytArt Gallery`,
     description,
+    alternates: {
+      canonical: `${siteUrl}/${locale}/gallery/${post.id}`,
+      languages: {
+        "en-US": `${siteUrl}/en/gallery/${post.id}`,
+        "uk-UA": `${siteUrl}/uk/gallery/${post.id}`,
+      },
+    },
     openGraph: {
-      title: post.title,
+      title: postTitle,
       description,
       type: "article",
       images: post.coverUrl
@@ -33,21 +55,21 @@ export async function generateMetadata({
               url: post.coverUrl,
               width: 1200,
               height: 630,
-              alt: post.title,
+              alt: postTitle,
             },
           ]
         : [],
     },
     twitter: {
       card: "summary_large_image",
-      title: post.title,
+      title: postTitle,
       description,
       images: post.coverUrl ? [post.coverUrl] : [],
     },
   };
 }
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function GalleryPostPage({
   params,
@@ -56,10 +78,11 @@ export default async function GalleryPostPage({
 }) {
   const { postId, locale = "uk" } = await params;
   await checkComingSoonGuard(locale);
-  const post = await db.galleryPost.findUnique({
-    where: { id: Number(postId) },
-    include: { media: { orderBy: { order: "asc" } } },
-  });
+
+  const numericId = parseIdParam(postId);
+  if (!numericId) notFound();
+
+  const post = await getGalleryPost(numericId);
   if (!post) notFound();
 
   // Schema.org Article — структуровані дані для Rich Snippets

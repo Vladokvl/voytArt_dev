@@ -1,74 +1,20 @@
 import { db } from "~/lib/db";
 import { notFound } from "next/navigation";
 import { type Metadata } from "next";
+import { cache } from "react";
 import { plainProduct } from "~/lib/plain-product";
 import { checkComingSoonGuard } from "~/lib/site-settings";
 import JsonLd from "~/components/seo/JsonLd";
 import { siteUrl } from "~/lib/site-url";
+import { parseIdParam } from "~/lib/parse-id";
 import ProductView from "./_ProductView";
 
 type Props = {
   params: Promise<{ id: string; locale?: string }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  const product = await db.product.findUnique({
-    where: { id: Number(id) },
-    include: { author: true, category: true },
-  });
-
-  if (!product) {
-    return { title: "Product Not Found | VoytArt Store" };
-  }
-
-  const artistName = `${product.author.firstName} ${product.author.lastName}`;
-  const cleanDescription = product.description
-    ? product.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)
-    : `${product.title} by ${artistName}. Exclusive Ukrainian contemporary art edition.`;
-
-  const ogDescription = `${Number(product.price)} € · ${product.category.name} · ${cleanDescription}`;
-
-  return {
-    title: `${product.title} by ${artistName}`,
-    description: ogDescription,
-    openGraph: {
-      title: `${product.title} — ${artistName}`,
-      description: ogDescription,
-      type: "article",
-      images: product.coverUrl
-        ? [
-            {
-              url: product.coverUrl,
-              width: 1000,
-              height: 1000,
-              alt: `${product.title} by ${artistName}`,
-            },
-          ]
-        : [],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.title} — ${artistName}`,
-      description: ogDescription,
-      images: product.coverUrl ? [product.coverUrl] : [],
-    },
-  };
-}
-
-export const dynamic = "force-dynamic";
-
-export default async function ProductDetailPage({ params }: Props) {
-  const { id, locale = "uk" } = await params;
-  await checkComingSoonGuard(locale);
-
-  const productId = Number(id);
-
-  if (isNaN(productId)) {
-    notFound();
-  }
-
-  const product = await db.product.findUnique({
+const getProduct = cache(async (productId: number) => {
+  return db.product.findUnique({
     where: { id: productId },
     include: {
       author: true,
@@ -77,8 +23,83 @@ export default async function ProductDetailPage({ params }: Props) {
       variants: { orderBy: { sortOrder: "asc" } },
     },
   });
+});
 
-  if (!product) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id, locale = "uk" } = await params;
+  const isEn = locale === "en";
+  const numericId = parseIdParam(id);
+  if (!numericId) {
+    return { title: isEn ? "Product Not Found | VoytArt Store" : "Товар не знайдено | VoytArt Store" };
+  }
+
+  const product = await getProduct(numericId);
+
+  if (!product?.isActive || !product.author?.active) {
+    return { title: isEn ? "Product Not Found | VoytArt Store" : "Товар не знайдено | VoytArt Store" };
+  }
+
+  const localizedTitle = isEn ? product.title : (product.titleUk ?? product.title);
+  const authorFirst = isEn ? product.author.firstName : (product.author.firstNameUk ?? product.author.firstName);
+  const authorLast = isEn ? product.author.lastName : (product.author.lastNameUk ?? product.author.lastName);
+  const artistName = `${authorFirst} ${authorLast}`.trim();
+
+  const localizedCategory = isEn ? product.category.name : (product.category.nameUk ?? product.category.name);
+  const rawDesc = isEn ? product.description : (product.descriptionUk ?? product.description);
+  const cleanDescription = rawDesc
+    ? rawDesc.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)
+    : `${localizedTitle} by ${artistName}. Exclusive Ukrainian contemporary art edition.`;
+
+  const ogDescription = `${Number(product.price)} € · ${localizedCategory} · ${cleanDescription}`;
+
+  return {
+    title: `${localizedTitle} by ${artistName}`,
+    description: ogDescription,
+    alternates: {
+      canonical: `${siteUrl}/${locale}/shop/${product.id}`,
+      languages: {
+        "en-US": `${siteUrl}/en/shop/${product.id}`,
+        "uk-UA": `${siteUrl}/uk/shop/${product.id}`,
+      },
+    },
+    openGraph: {
+      title: `${localizedTitle} — ${artistName}`,
+      description: ogDescription,
+      type: "article",
+      images: product.coverUrl
+        ? [
+            {
+              url: product.coverUrl,
+              width: 1000,
+              height: 1000,
+              alt: `${localizedTitle} by ${artistName}`,
+            },
+          ]
+        : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${localizedTitle} — ${artistName}`,
+      description: ogDescription,
+      images: product.coverUrl ? [product.coverUrl] : [],
+    },
+  };
+}
+
+export const revalidate = 60;
+
+export default async function ProductDetailPage({ params }: Props) {
+  const { id, locale = "uk" } = await params;
+  await checkComingSoonGuard(locale);
+
+  const productId = parseIdParam(id);
+  if (!productId) {
+    notFound();
+  }
+
+  const product = await getProduct(productId);
+
+  if (!product?.isActive || !product.author?.active) {
     notFound();
   }
 
@@ -88,6 +109,7 @@ export default async function ProductDetailPage({ params }: Props) {
       id: { not: productId },
       categoryId: product.categoryId,
       isActive: true,
+      author: { active: true },
     },
     take: 4,
     include: {
@@ -109,6 +131,7 @@ export default async function ProductDetailPage({ params }: Props) {
         id: { notIn: existingIds },
         authorId: product.authorId,
         isActive: true,
+        author: { active: true },
       },
       take: 4 - relatedProducts.length,
       include: {
@@ -129,6 +152,7 @@ export default async function ProductDetailPage({ params }: Props) {
       where: {
         id: { notIn: existingIds },
         isActive: true,
+        author: { active: true },
       },
       take: 4 - relatedProducts.length,
       include: {

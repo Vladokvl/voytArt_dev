@@ -17,7 +17,7 @@ const config = {
   compress: true,
   experimental: {
     serverActions: {
-      bodySizeLimit: "10mb",
+      bodySizeLimit: "2mb",
     },
     optimizePackageImports: [
       "lucide-react",

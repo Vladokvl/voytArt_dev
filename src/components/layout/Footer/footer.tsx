@@ -5,7 +5,7 @@ import styles from "./Footer.module.scss";
 import { useTranslation } from "~/context/LanguageContext";
 
 export default function Footer() {
-  const { t, getLocalizedHref } = useTranslation();
+  const { t, locale, getLocalizedHref } = useTranslation();
 
   return (
     <footer className={styles.footer} suppressHydrationWarning>
@@ -78,8 +78,16 @@ export default function Footer() {
       </div>
 
       {/* Bottom bar */}
-      <div className={styles.bottom}>
-        {t("footer.copyright", { year: new Date().getFullYear() })}
+      <div className={styles.bottom} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "1rem", alignItems: "center" }}>
+        <span>{t("footer.copyright", { year: new Date().getFullYear() })}</span>
+        <div style={{ display: "flex", gap: "1.25rem", fontSize: "0.8125rem" }}>
+          <Link href={getLocalizedHref("/privacy")} style={{ color: "rgba(255, 255, 255, 0.45)", textDecoration: "none", transition: "color 0.2s" }}>
+            {locale === "en" ? "Privacy Policy" : "Політика конфіденційності"}
+          </Link>
+          <Link href={getLocalizedHref("/terms")} style={{ color: "rgba(255, 255, 255, 0.45)", textDecoration: "none", transition: "color 0.2s" }}>
+            {locale === "en" ? "Terms & Conditions" : "Публічна оферта"}
+          </Link>
+        </div>
       </div>
     </footer>
   );

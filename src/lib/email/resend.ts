@@ -77,6 +77,16 @@ export async function sendEmailViaResend({
 // HTML Email Templates
 // ─────────────────────────────────────────────────────────────────────────────
 
+export function escapeHtml(str: string | number | boolean | null | undefined): string {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function emailWrapper(
   content: string,
   options?: { subtitle?: string; lang?: "uk" | "en"; footerText?: string }
@@ -108,7 +118,7 @@ function emailWrapper(
           <tr>
             <td>
               <h1 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.12em; color: #ffffff; text-transform: uppercase;">VOYT ART GALLERY</h1>
-              <p style="margin: 4px 0 0; font-size: 12px; color: #888888; letter-spacing: 0.05em; text-transform: uppercase;">${subtitle}</p>
+              <p style="margin: 4px 0 0; font-size: 12px; color: #888888; letter-spacing: 0.05em; text-transform: uppercase;">${escapeHtml(subtitle)}</p>
             </td>
           </tr>
         </table>
@@ -152,7 +162,7 @@ export function buildTestEmailHtml(targetEmail: string): string {
     <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size: 13px; line-height: 1.6; color: #cbd5e1; margin-bottom: 20px;">
       <tr>
         <td style="padding: 6px 0; color: #94a3b8; width: 140px;">Отримувач:</td>
-        <td style="padding: 6px 0; font-weight: 600; color: #ffffff;">${targetEmail}</td>
+        <td style="padding: 6px 0; font-weight: 600; color: #ffffff;">${escapeHtml(targetEmail)}</td>
       </tr>
       <tr>
         <td style="padding: 6px 0; color: #94a3b8;">Час перевірки:</td>
@@ -215,8 +225,8 @@ export function buildOrderEmailHtml(order: OrderForEmail): string {
       return `
       <tr style="border-bottom: 1px solid #262626;">
         <td style="padding: 12px 8px; font-weight: 600; color: #ffffff;">
-          ${item.title}
-          ${item.variantTitle ? `<br><span style="font-size: 11px; color: #a1a1aa; font-weight: 400;">Варіант: ${item.variantTitle}</span>` : ""}
+          ${escapeHtml(item.title)}
+          ${item.variantTitle ? `<br><span style="font-size: 11px; color: #a1a1aa; font-weight: 400;">Варіант: ${escapeHtml(item.variantTitle)}</span>` : ""}
         </td>
         <td style="padding: 12px 8px; text-align: center; color: #cbd5e1;">${item.quantity}</td>
         <td style="padding: 12px 8px; text-align: right; color: #cbd5e1;">€${itemPrice.toFixed(2)}</td>
@@ -226,10 +236,13 @@ export function buildOrderEmailHtml(order: OrderForEmail): string {
     })
     .join("");
 
+  const safePhone = escapeHtml(order.customerPhone);
+  const safeEmail = escapeHtml(order.customerEmail);
+
   const content = `
     <div style="margin-bottom: 24px;">
       <span style="display: inline-block; background: #d7ff01; color: #000; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;">Нове замовлення</span>
-      <h2 style="margin: 10px 0 4px; font-size: 22px; color: #ffffff; font-weight: 700;">Замовлення #${order.orderNumber}</h2>
+      <h2 style="margin: 10px 0 4px; font-size: 22px; color: #ffffff; font-weight: 700;">Замовлення #${escapeHtml(order.orderNumber)}</h2>
       <p style="margin: 0; font-size: 13px; color: #94a3b8;">Оформлено: ${formattedDate} (Київ)</p>
     </div>
 
@@ -239,23 +252,23 @@ export function buildOrderEmailHtml(order: OrderForEmail): string {
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size: 13px; line-height: 1.6;">
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; width: 140px;">ПІБ:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.customerName}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${escapeHtml(order.customerName)}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Телефон:</td>
-          <td style="padding: 4px 0; font-weight: 600;"><a href="tel:${order.customerPhone}" style="color: #60a5fa; text-decoration: none;">${order.customerPhone}</a></td>
+          <td style="padding: 4px 0; font-weight: 600;"><a href="tel:${safePhone}" style="color: #60a5fa; text-decoration: none;">${safePhone}</a></td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Email:</td>
-          <td style="padding: 4px 0; font-weight: 600;"><a href="mailto:${order.customerEmail}" style="color: #60a5fa; text-decoration: none;">${order.customerEmail}</a></td>
+          <td style="padding: 4px 0; font-weight: 600;"><a href="mailto:${safeEmail}" style="color: #60a5fa; text-decoration: none;">${safeEmail}</a></td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Місто:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryCity}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${escapeHtml(order.deliveryCity)}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Адреса / відділення:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryAddress}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${escapeHtml(order.deliveryAddress)}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Мова оформлення:</td>
@@ -266,7 +279,7 @@ export function buildOrderEmailHtml(order: OrderForEmail): string {
             ? `
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; vertical-align: top;">Коментар:</td>
-          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${order.comment}»</td>
+          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${escapeHtml(order.comment)}»</td>
         </tr>
         `
             : ""
@@ -344,7 +357,7 @@ export function buildInquiryEmailHtml(inquiry: InquiryForEmail): string {
   const content = `
     <div style="margin-bottom: 24px;">
       <span style="display: inline-block; background: #c084fc; color: #000; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;">Запит на картину</span>
-      <h2 style="margin: 10px 0 4px; font-size: 22px; color: #ffffff; font-weight: 700;">Запит ${inquiry.inquiryNumber}</h2>
+      <h2 style="margin: 10px 0 4px; font-size: 22px; color: #ffffff; font-weight: 700;">Запит ${escapeHtml(inquiry.inquiryNumber)}</h2>
       <p style="margin: 0; font-size: 13px; color: #94a3b8;">Отримано: ${formattedDate} (Київ)</p>
     </div>
 
@@ -357,17 +370,17 @@ export function buildInquiryEmailHtml(inquiry: InquiryForEmail): string {
             inquiry.painting.photoUrl
               ? `
           <td style="width: 100px; vertical-align: top; padding-right: 18px;">
-            <img src="${inquiry.painting.photoUrl}" alt="${paintingTitle}" style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #333;" />
+            <img src="${escapeHtml(inquiry.painting.photoUrl)}" alt="${escapeHtml(paintingTitle)}" style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #333;" />
           </td>
           `
               : ""
           }
           <td style="vertical-align: top;">
-            <h4 style="margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #ffffff;">${paintingTitle}</h4>
-            <p style="margin: 0 0 8px; font-size: 13px; color: #a1a1aa;">Автор: <strong style="color: #ffffff;">${authorName}</strong></p>
+            <h4 style="margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #ffffff;">${escapeHtml(paintingTitle)}</h4>
+            <p style="margin: 0 0 8px; font-size: 13px; color: #a1a1aa;">Автор: <strong style="color: #ffffff;">${escapeHtml(authorName)}</strong></p>
             ${
               inquiry.painting.size
-                ? `<p style="margin: 0 0 4px; font-size: 12px; color: #888888;">Розмір: ${inquiry.painting.size}</p>`
+                ? `<p style="margin: 0 0 4px; font-size: 12px; color: #888888;">Розмір: ${escapeHtml(inquiry.painting.size)}</p>`
                 : ""
             }
             ${
@@ -386,16 +399,16 @@ export function buildInquiryEmailHtml(inquiry: InquiryForEmail): string {
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size: 13px; line-height: 1.6;">
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; width: 140px;">Ім'я:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${inquiry.customerName}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${escapeHtml(inquiry.customerName)}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Контактні дані:</td>
-          <td style="padding: 4px 0; font-weight: 700; color: #60a5fa; font-size: 14px;">${inquiry.customerContact}</td>
+          <td style="padding: 4px 0; font-weight: 700; color: #60a5fa; font-size: 14px;">${escapeHtml(inquiry.customerContact)}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Бажаний зв'язок:</td>
           <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">
-            <span style="display: inline-block; background: #2a2a2a; padding: 2px 8px; border-radius: 4px; font-size: 12px;">${inquiry.preferredContact}</span>
+            <span style="display: inline-block; background: #2a2a2a; padding: 2px 8px; border-radius: 4px; font-size: 12px;">${escapeHtml(inquiry.preferredContact)}</span>
           </td>
         </tr>
         ${
@@ -403,7 +416,7 @@ export function buildInquiryEmailHtml(inquiry: InquiryForEmail): string {
             ? `
         <tr>
           <td style="padding: 8px 0 4px; color: #94a3b8; vertical-align: top;">Повідомлення:</td>
-          <td style="padding: 8px 0 4px; color: #f1f5f9; font-style: italic; line-height: 1.5;">«${inquiry.message}»</td>
+          <td style="padding: 8px 0 4px; color: #f1f5f9; font-style: italic; line-height: 1.5;">«${escapeHtml(inquiry.message)}»</td>
         </tr>
         `
             : ""
@@ -472,6 +485,13 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
     maximumFractionDigits: 2,
   });
 
+  const safeCustomerName = escapeHtml(order.customerName);
+  const safeOrderNumber = escapeHtml(order.orderNumber);
+  const safePhone = escapeHtml(order.customerPhone);
+  const safeCity = escapeHtml(order.deliveryCity);
+  const safeAddress = escapeHtml(order.deliveryAddress);
+  const safeComment = order.comment ? escapeHtml(order.comment) : "";
+
   const itemsRows = order.items
     .map((item) => {
       const itemPrice = Number(item.price);
@@ -483,8 +503,8 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
       return `
       <tr style="border-bottom: 1px solid #262626;">
         <td style="padding: 12px 8px; font-weight: 600; color: #ffffff;">
-          ${item.title}
-          ${item.variantTitle ? `<br><span style="font-size: 11px; color: #a1a1aa; font-weight: 400;">${isEn ? "Variant:" : "Варіант:"} ${item.variantTitle}</span>` : ""}
+          ${escapeHtml(item.title)}
+          ${item.variantTitle ? `<br><span style="font-size: 11px; color: #a1a1aa; font-weight: 400;">${isEn ? "Variant:" : "Варіант:"} ${escapeHtml(item.variantTitle)}</span>` : ""}
         </td>
         <td style="padding: 12px 8px; text-align: center; color: #cbd5e1;">${item.quantity}</td>
         <td style="padding: 12px 8px; text-align: right; color: #cbd5e1;">€${itemPrice.toFixed(2)}</td>
@@ -498,9 +518,9 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
     ? `
     <div style="background: rgba(215, 255, 1, 0.08); border: 1px solid rgba(215, 255, 1, 0.3); border-radius: 12px; padding: 22px; margin-bottom: 24px;">
       <span style="display: inline-block; background: #d7ff01; color: #000; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;">Order Placed</span>
-      <h2 style="margin: 12px 0 6px; font-size: 22px; color: #ffffff; font-weight: 700;">Thank you for your order, ${order.customerName}!</h2>
+      <h2 style="margin: 12px 0 6px; font-size: 22px; color: #ffffff; font-weight: 700;">Thank you for your order, ${safeCustomerName}!</h2>
       <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #e2e8f0;">
-        We have received your order <strong>${order.orderNumber}</strong>. Our manager will contact you shortly to confirm the details and shipping.
+        We have received your order <strong>${safeOrderNumber}</strong>. Our manager will contact you shortly to confirm the details and shipping.
       </p>
     </div>
 
@@ -510,19 +530,19 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size: 13px; line-height: 1.6;">
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; width: 140px;">Recipient:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.customerName}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeCustomerName}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Phone:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.customerPhone}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safePhone}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">City:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryCity}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeCity}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Address:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryAddress}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeAddress}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Date:</td>
@@ -533,7 +553,7 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
             ? `
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; vertical-align: top;">Your comment:</td>
-          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${order.comment}»</td>
+          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${safeComment}»</td>
         </tr>
         `
             : ""
@@ -570,9 +590,9 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
     : `
     <div style="background: rgba(215, 255, 1, 0.08); border: 1px solid rgba(215, 255, 1, 0.3); border-radius: 12px; padding: 22px; margin-bottom: 24px;">
       <span style="display: inline-block; background: #d7ff01; color: #000; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;">Замовлення прийнято</span>
-      <h2 style="margin: 12px 0 6px; font-size: 22px; color: #ffffff; font-weight: 700;">Дякуємо за замовлення, ${order.customerName}!</h2>
+      <h2 style="margin: 12px 0 6px; font-size: 22px; color: #ffffff; font-weight: 700;">Дякуємо за замовлення, ${safeCustomerName}!</h2>
       <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #e2e8f0;">
-        Ми успішно отримали ваше замовлення <strong>${order.orderNumber}</strong>. Наш менеджер незабаром зв'яжеться з вами для підтвердження та уточнення деталей доставки.
+        Ми успішно отримали ваше замовлення <strong>${safeOrderNumber}</strong>. Наш менеджер незабаром зв'яжеться з вами для підтвердження та уточнення деталей доставки.
       </p>
     </div>
 
@@ -582,19 +602,19 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size: 13px; line-height: 1.6;">
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; width: 140px;">Отримувач:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.customerName}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeCustomerName}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Телефон:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.customerPhone}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safePhone}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Місто:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryCity}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeCity}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Адреса / відділення:</td>
-          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${order.deliveryAddress}</td>
+          <td style="padding: 4px 0; font-weight: 600; color: #ffffff;">${safeAddress}</td>
         </tr>
         <tr>
           <td style="padding: 4px 0; color: #94a3b8;">Дата:</td>
@@ -605,7 +625,7 @@ export function buildCustomerOrderEmailHtml(order: OrderForEmail, locale: "uk" |
             ? `
         <tr>
           <td style="padding: 4px 0; color: #94a3b8; vertical-align: top;">Ваш коментар:</td>
-          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${order.comment}»</td>
+          <td style="padding: 4px 0; color: #facc15; font-style: italic;">«${safeComment}»</td>
         </tr>
         `
             : ""

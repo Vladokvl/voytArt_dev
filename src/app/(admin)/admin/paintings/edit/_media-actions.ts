@@ -48,7 +48,7 @@ export async function deletePaintingMediaAction(formData: FormData) {
 
   await db.paintingMedia.delete({ where: { id } });
 
-  const publicId = media?.publicId ?? (media?.url ? getPublicIdFromCloudinaryUrl(media.url) : null);
+  const publicId = media?.publicId?.trim() ? media.publicId.trim() : (media?.url ? getPublicIdFromCloudinaryUrl(media.url) : null);
   if (publicId) {
     const resourceType = media?.type === "VIDEO" ? "video" : "image";
     await deleteAsset(publicId, resourceType).catch(() => undefined);

@@ -40,13 +40,13 @@ export async function deletePaintingAction(id: number) {
 
   const deleteTasks: Promise<void>[] = [];
 
-  const coverPublicId = painting.coverPublicId || (painting.coverUrl ? getPublicIdFromCloudinaryUrl(painting.coverUrl) : null);
+  const coverPublicId = painting.coverPublicId?.trim() ? painting.coverPublicId.trim() : (painting.coverUrl ? getPublicIdFromCloudinaryUrl(painting.coverUrl) : null);
   if (coverPublicId) {
     deleteTasks.push(deleteAsset(coverPublicId, "image"));
   }
 
   for (const media of painting.media) {
-    const publicId = media.publicId ?? getPublicIdFromCloudinaryUrl(media.url);
+    const publicId = media.publicId?.trim() ? media.publicId.trim() : getPublicIdFromCloudinaryUrl(media.url);
     if (!publicId) continue;
 
     const resourceType = media.type === "VIDEO" ? "video" : "image";

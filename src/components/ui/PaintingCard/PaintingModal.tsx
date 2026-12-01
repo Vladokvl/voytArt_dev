@@ -8,6 +8,7 @@ import { getOptimizedImageUrl } from "~/lib/cloudinary-optimize";
 import { sanitizeHtml } from "~/lib/sanitize-html";
 import { createPaintingInquiryAction } from "~/app/(site)/[locale]/art/_inquiryActions";
 import Image from "next/image";
+import Link from "next/link";
 import ImageLoupe from "~/components/ui/ImageLoupe/ImageLoupe";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useEffect, useTransition, useRef, useMemo, useCallback } from "react";
@@ -184,8 +185,9 @@ export default function PaintingModal({
   const [isPending, startTransition] = useTransition();
   const [customerName, setCustomerName] = useState("");
   const [customerContact, setCustomerContact] = useState("");
-  const [preferredContact, setPreferredContact] = useState("TELEGRAM");
+  const [preferredContact, setPreferredContact] = useState<"TELEGRAM" | "PHONE" | "WHATSAPP" | "EMAIL">("TELEGRAM");
   const [message, setMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [inquiryResult, setInquiryResult] = useState<{
     success: boolean;
     inquiryNumber?: string;
@@ -253,6 +255,8 @@ export default function PaintingModal({
         customerContact,
         preferredContact,
         message,
+        locale: locale === "en" ? "en" : "uk",
+        website: honeypot || undefined,
       });
       setInquiryResult(res);
     });
@@ -536,6 +540,23 @@ export default function PaintingModal({
                     </div>
                   ) : (
                     <form onSubmit={handleInquirySubmit} className={styles.inquiryForm}>
+                      {/* Anti-bot Honeypot field */}
+                      <div
+                        aria-hidden="true"
+                        style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", overflow: "hidden" }}
+                      >
+                        <label htmlFor="modal-website">Website</label>
+                        <input
+                          id="modal-website"
+                          name="website"
+                          type="text"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          value={honeypot}
+                          onChange={(e) => setHoneypot(e.target.value)}
+                        />
+                      </div>
+
                       {inquiryResult?.error && (
                         <div className={styles.inquiryError}>{inquiryResult.error}</div>
                       )}
@@ -564,7 +585,7 @@ export default function PaintingModal({
                       <div className={styles.inquiryField}>
                         <label className={styles.fieldLabel}>{t("art.preferredContact")}</label>
                         <div className={styles.preferredContactGroup}>
-                          {["TELEGRAM", "PHONE", "WHATSAPP", "EMAIL"].map((method) => (
+                          {(["TELEGRAM", "PHONE", "WHATSAPP", "EMAIL"] as const).map((method) => (
                             <button
                               key={method}
                               type="button"
@@ -596,6 +617,23 @@ export default function PaintingModal({
                         <Send size={16} />
                         <span>{isPending ? t("art.sending") : t("art.submitInquiry")}</span>
                       </button>
+                      <p style={{ margin: "8px 0 0", fontSize: "11px", color: "#888", textAlign: "center", lineHeight: "1.4" }}>
+                        {locale === "en" ? (
+                          <>
+                            By submitting, you agree to our{" "}
+                            <Link href={`/${locale}/privacy`} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                              Privacy Policy
+                            </Link>.
+                          </>
+                        ) : (
+                          <>
+                            Надсилаючи запит, ви погоджуєтесь з{" "}
+                            <Link href={`/${locale}/privacy`} style={{ color: "#d7ff01", textDecoration: "underline" }}>
+                              Політикою конфіденційності
+                            </Link>.
+                          </>
+                        )}
+                      </p>
                     </form>
                   )}
 

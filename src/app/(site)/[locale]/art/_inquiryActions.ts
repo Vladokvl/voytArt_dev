@@ -1,45 +1,72 @@
 "use server";
 
+import { z } from "zod";
 import { db } from "~/lib/db";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
 import crypto from "crypto";
 import { rateLimit, getClientIp } from "~/lib/rate-limit";
 import { sendInquiryNotificationEmail } from "~/lib/email/resend";
+import { getCachedSiteSettings } from "~/lib/site-settings";
+import { isValidPreviewToken } from "~/lib/preview";
 
-export type CreateInquiryInput = {
-  paintingId: number;
-  customerName: string;
-  customerContact: string;
-  preferredContact?: string;
-  message?: string;
-};
+const createInquirySchema = z.object({
+  paintingId: z.number().int().positive(),
+  customerName: z.string().trim().min(2, "Ім'я має містити щонайменше 2 символи").max(100),
+  customerContact: z.string().trim().min(3, "Вкажіть валідний контакт").max(150),
+  preferredContact: z.enum(["TELEGRAM", "PHONE", "WHATSAPP", "EMAIL"]).default("TELEGRAM"),
+  message: z.string().trim().max(1000, "Повідомлення не може перевищувати 1000 символів").optional(),
+  locale: z.enum(["en", "uk"]).default("uk"),
+  website: z.string().optional(),
+});
+
+export type CreateInquiryInput = z.input<typeof createInquirySchema>;
 
 export async function createPaintingInquiryAction(input: CreateInquiryInput) {
   try {
-    // Rate-limit: максимум 5 запитів за 10 хвилин на IP
+    // 1. Rate-limit: максимум 5 запитів за 10 хвилин на IP
     const headerList = await headers();
-    // Уніфіковане читання IP (x-forwarded-for + x-real-ip fallback)
     const ip = getClientIp(headerList);
     const rl = rateLimit(`inquiry:${ip}`, { limit: 5, windowMs: 10 * 60 * 1000 });
     if (!rl.allowed) {
       return { success: false, error: "Забагато запитів. Спробуйте пізніше." };
     }
 
-    const { paintingId, customerName, customerContact, preferredContact = "TELEGRAM", message } = input;
-
-    if (!paintingId || !customerName.trim() || !customerContact.trim()) {
-      return { success: false, error: "Будь ласка, заповніть ім'я та контактні дані" };
+    // 2. Coming Soon guard
+    const settings = await getCachedSiteSettings();
+    if (settings.comingSoonMode) {
+      const cookieStore = await cookies();
+      const isPreview = isValidPreviewToken(cookieStore.get("voytart_preview")?.value);
+      if (!isPreview) {
+        return { success: false, error: "Прийом запитів наразі закрито (режим очікування)." };
+      }
     }
 
-    // Verify painting exists
+    // 3. Валідація схеми
+    const parsed = createInquirySchema.safeParse(input);
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message ?? "Будь ласка, перевірте правильність заповнення полів";
+      return { success: false, error: firstError };
+    }
+    const data = parsed.data;
+
+    // Honeypot check: спам-боти заповнюють невидиме поле website
+    if (data.website && data.website.trim().length > 0) {
+      return {
+        success: true,
+        inquiryNumber: `#INQ-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+        inquiryId: 0,
+      };
+    }
+
+    // 4. Перевірка картини та її доступності
     const painting = await db.painting.findUnique({
-      where: { id: paintingId },
+      where: { id: data.paintingId },
       include: { author: true },
     });
 
-    if (!painting) {
-      return { success: false, error: "Картину не знайдено" };
+    if (!painting?.isForSale) {
+      return { success: false, error: "Ця картина наразі недоступна для запитів" };
     }
 
     // Надійний номер запиту: 4 байти CSPRNG (~4.3 млрд варіантів, замість 65536
@@ -51,11 +78,12 @@ export async function createPaintingInquiryAction(input: CreateInquiryInput) {
         inquiry = await db.paintingInquiry.create({
           data: {
             inquiryNumber,
-            paintingId,
-            customerName: customerName.trim(),
-            customerContact: customerContact.trim(),
-            preferredContact: preferredContact ?? "TELEGRAM",
-            message: message?.trim() ?? null,
+            paintingId: data.paintingId,
+            customerName: data.customerName,
+            customerContact: data.customerContact,
+            preferredContact: data.preferredContact,
+            message: data.message ?? null,
+            locale: data.locale,
             status: "NEW",
           },
         });

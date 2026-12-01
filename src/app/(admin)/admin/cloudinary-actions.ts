@@ -23,8 +23,8 @@ export async function getCloudinarySignature(params: Record<string, string | num
   }
 
   const timestamp = Math.round(new Date().getTime() / 1000);
-  const paramsToSign = {
-    ...params,
+  const paramsToSign: Record<string, string | number> = {
+    folder,
     timestamp,
   };
 

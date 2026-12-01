@@ -2,10 +2,6 @@
 import { type Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import { Suspense } from "react";
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
-import "swiper/css/free-mode";
 import "~/styles/globals.scss";
 import SmoothScroll from "~/components/SmoothScroll/SmoothScroll";
 import PageLoader from "~/components/layout/PageLoader/PageLoader";
@@ -21,6 +17,7 @@ import { type Locale } from "~/lib/i18n";
 import { siteUrl } from "~/lib/site-url";
 import { getCachedSiteSettings, getCachedTranslations } from "~/lib/site-settings";
 import ComingSoonBanner from "~/components/layout/ComingSoonBanner";
+import { isValidPreviewToken } from "~/lib/preview";
 
 export const montserratFont = Montserrat({
   subsets: ["latin", "cyrillic"],
@@ -42,24 +39,27 @@ export default async function RootShell({
   localeParam?: string;
   children: React.ReactNode;
 }) {
-  const [cookieStore, settings, translationsData] = await Promise.all([
-    cookies(),
+  const [settings, translationsData] = await Promise.all([
     getCachedSiteSettings(),
     getCachedTranslations(),
   ]);
 
-  let initialLocale: Locale;
-  if (localeParam === "uk") {
-    initialLocale = "uk";
-  } else if (localeParam === "en") {
-    initialLocale = "en";
-  } else {
-    // Fallback для дерева поза локаллю (адмінка): cookie, як у попередній реалізації
-    const rawLocale = cookieStore.get("NEXT_LOCALE")?.value;
-    initialLocale = rawLocale === "uk" ? "uk" : "en";
-  }
+  let initialLocale: Locale = localeParam === "uk" ? "uk" : "en";
+  let isPreview = false;
 
-  const isPreview = cookieStore.get("voytart_preview")?.value === "true";
+  // Викликаємо cookies() ТІЛЬКИ для адмінки (де немає localeParam)
+  // або коли увімкнено Coming Soon (для перевірки прев'ю-доступу).
+  // Це дозволяє публічним сторінкам залишатися ISR-кешованими.
+  if (!localeParam || settings.comingSoonMode) {
+    const cookieStore = await cookies();
+    if (!localeParam) {
+      const rawLocale = cookieStore.get("NEXT_LOCALE")?.value;
+      initialLocale = rawLocale === "uk" ? "uk" : "en";
+    }
+    if (settings.comingSoonMode) {
+      isPreview = isValidPreviewToken(cookieStore.get("voytart_preview")?.value);
+    }
+  }
 
   return (
     <html lang={initialLocale} className={montserratFont.variable}>

@@ -67,6 +67,17 @@ export default async function InquiriesPage({
 
   const [totalCount, newCount, inProgressCount, contactedCount, soldCount] = counts;
 
+  const currentTabCount =
+    status === "NEW"
+      ? newCount
+      : status === "IN_PROGRESS"
+        ? inProgressCount
+        : status === "CONTACTED"
+          ? contactedCount
+          : status === "SOLD"
+            ? soldCount
+            : totalCount;
+
   return (
     <div>
       {/* Header */}
@@ -165,7 +176,7 @@ export default async function InquiriesPage({
 
       {/* Inquiries Table Card */}
       <div className={styles.tableCard}>
-        <Pagination totalItems={totalCount} pageSize={pageSize} position="top" />
+        <Pagination totalItems={currentTabCount} pageSize={pageSize} position="top" />
         <table className={styles.table}>
           <thead>
             <tr>
@@ -336,7 +347,7 @@ export default async function InquiriesPage({
           </tbody>
         </table>
 
-        <Pagination totalItems={totalCount} pageSize={pageSize} />
+        <Pagination totalItems={currentTabCount} pageSize={pageSize} />
       </div>
     </div>
   );

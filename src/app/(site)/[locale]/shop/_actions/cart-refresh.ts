@@ -12,7 +12,7 @@ export async function fetchCartProductsAction(
   if (ids.length === 0) return [];
 
   const products = await db.product.findMany({
-    where: { id: { in: ids }, isActive: true },
+    where: { id: { in: ids }, isActive: true, author: { active: true } },
     include: {
       author: { select: { id: true, firstName: true, lastName: true } },
       category: { select: { id: true, name: true, slug: true } },

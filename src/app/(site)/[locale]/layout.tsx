@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import RootShell, { baseMetadata } from "~/components/layout/RootShell";
 import { siteUrl } from "~/lib/site-url";
 
-export const dynamic = "force-dynamic";
 
 /** 404 для будь-якого першого сегмента, який не є валідною локаллю */
 export default async function LocaleLayout({

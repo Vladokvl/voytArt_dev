@@ -10,6 +10,9 @@ function deepMerge(target: MessagesObject, source: MessagesObject): MessagesObje
   const output = { ...target };
   if (isObject(target) && isObject(source)) {
     Object.keys(source).forEach((key) => {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") {
+        return;
+      }
       if (isObject(source[key])) {
         if (!(key in target)) {
           Object.assign(output, { [key]: source[key] });
@@ -127,8 +130,9 @@ export async function checkComingSoonGuard(locale = "uk"): Promise<void> {
   if (!settings.comingSoonMode) return;
 
   const { cookies } = await import("next/headers");
+  const { isValidPreviewToken } = await import("~/lib/preview");
   const cookieStore = await cookies();
-  const isPreview = cookieStore.get("voytart_preview")?.value === "true";
+  const isPreview = isValidPreviewToken(cookieStore.get("voytart_preview")?.value);
   if (isPreview) return;
 
   const { redirect } = await import("next/navigation");

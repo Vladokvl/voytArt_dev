@@ -3,9 +3,11 @@
 import { z } from "zod";
 import { db } from "~/lib/db";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
 import crypto from "crypto";
 import { rateLimit, getClientIp } from "~/lib/rate-limit";
+import { getCachedSiteSettings } from "~/lib/site-settings";
+import { isValidPreviewToken } from "~/lib/preview";
 import {
   sendOrderNotificationEmail,
   sendCustomerOrderConfirmationEmail,
@@ -31,6 +33,7 @@ const checkoutSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
   locale: z.enum(["en", "uk"]).default("uk"),
   items: z.array(cartItemSchema).min(1).max(50),
+  website: z.string().optional(),
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;
@@ -53,6 +56,16 @@ export async function createOrderAction(data: CheckoutInput): Promise<{
     return { success: false, error: "Забагато спроб оформлення. Спробуйте пізніше." };
   }
 
+  // 1.5. Режим Coming Soon: якщо активний, дозволяємо чекаут лише з валідним preview-токеном
+  const settings = await getCachedSiteSettings();
+  if (settings.comingSoonMode) {
+    const cookieStore = await cookies();
+    const isPreview = isValidPreviewToken(cookieStore.get("voytart_preview")?.value);
+    if (!isPreview) {
+      return { success: false, error: "Магазин наразі недоступний (режим очікування)." };
+    }
+  }
+
   // 2. Валідація вхідних даних на сервері
   const parsed = checkoutSchema.safeParse(data);
   if (!parsed.success) {
@@ -60,11 +73,16 @@ export async function createOrderAction(data: CheckoutInput): Promise<{
   }
   const input = parsed.data;
 
+  // Honeypot check: спам-боти заповнюють невидиме поле website
+  if (input.website && input.website.trim().length > 0) {
+    return { success: true, orderNumber: generateOrderNumber() };
+  }
+
   try {
     const order = await db.$transaction(async (tx) => {
       // 2. Отримуємо свіжі дані продуктів НА СЕРВЕРІ — цінам з клієнта не довіряємо
       const products = await tx.product.findMany({
-        where: { id: { in: input.items.map((i) => i.productId) }, isActive: true },
+        where: { id: { in: input.items.map((i) => i.productId) }, isActive: true, author: { active: true } },
         include: { variants: true },
       });
       const productMap = new Map(products.map((p) => [p.id, p]));
@@ -88,6 +106,10 @@ export async function createOrderAction(data: CheckoutInput): Promise<{
         let unitPrice = Number(product.price);
         let variantTitle: string | null = null;
         let variantId: number | null = null;
+
+        if (product.variants.length > 0 && !item.variantId) {
+          throw new Error(`VARIANT_REQUIRED:${itemTitle}`);
+        }
 
         if (item.variantId) {
           const variant = product.variants.find((v) => v.id === item.variantId);
@@ -192,6 +214,9 @@ export async function createOrderAction(data: CheckoutInput): Promise<{
     const msg = err instanceof Error ? err.message : "";
     if (msg.startsWith("OUT_OF_STOCK:")) {
       return { success: false, error: `На жаль, «${msg.split(":")[1]}» — недостатньо на складі` };
+    }
+    if (msg.startsWith("VARIANT_REQUIRED:")) {
+      return { success: false, error: `Будь ласка, оберіть варіант товару для «${msg.split(":")[1]}»` };
     }
     if (msg.includes("UNAVAILABLE")) {
       return { success: false, error: "Деякі товари більше недоступні. Оновіть кошик." };

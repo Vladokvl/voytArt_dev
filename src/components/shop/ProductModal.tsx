@@ -6,7 +6,7 @@ import styles from "./productModal.module.scss";
 import { useState, useEffect } from "react";
 import { useTranslation } from "~/context/LanguageContext";
 import { useLenis } from "~/context/LenisContext";
-import { getLocalized } from "~/lib/i18n";
+import { getLocalized, formatLocalizedPrice } from "~/lib/i18n";
 import { sanitizeHtml } from "~/lib/sanitize-html";
 
 type ProductImage = { id: number; url: string; order: number };
@@ -168,7 +168,7 @@ export default function ProductModal({ product, onClose, onAddToCart }: ProductM
               </p>
               <Dialog.Title className={styles.title}>{getLocalized(product, "title", locale)}</Dialog.Title>
               <span className={styles.modalPrice}>
-                {product.price.toLocaleString("en-US")} €
+                {formatLocalizedPrice(product.price, locale)}
               </span>
 
               {product.description && (

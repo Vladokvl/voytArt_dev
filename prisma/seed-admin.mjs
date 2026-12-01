@@ -2,10 +2,14 @@
  * Створює початкового адмін-користувача: `npm run db:seed:admin`
  * Використовує ADMIN_EMAIL / ADMIN_PASSWORD з .env або значення за замовчуванням.
  */
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const email = (process.env.ADMIN_EMAIL || "admin@voyt.art").toLowerCase();
@@ -32,4 +36,7 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    await prisma.$disconnect();
+    await pool.end();
+  });

@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "./auth.config";
 import { isRouteLocale, getLocaleFromPathname, stripLocaleFromPathname, DEFAULT_ROUTE_LOCALE } from "~/lib/locale-path";
+import { isValidPreviewToken, getPreviewToken } from "~/lib/preview";
 
 const { auth } = NextAuth(authConfig);
 
@@ -20,8 +21,8 @@ export default auth(function middleware(req) {
   const { nextUrl } = req;
   const pathname = nextUrl.pathname;
 
-  // ─── 0. Обробка Preview-доступу (?preview=true або ?preview=false) ─────────
-  const previewParam = nextUrl.searchParams.get("preview")?.toLowerCase();
+  // ─── 0. Обробка Preview-доступу (?preview=<token> або ?preview=false) ─────────
+  const previewParam = nextUrl.searchParams.get("preview");
   const hasExitPreview = nextUrl.searchParams.has("exit_preview");
 
   if (previewParam === "false" || previewParam === "exit" || hasExitPreview) {
@@ -32,7 +33,7 @@ export default auth(function middleware(req) {
     return res;
   }
 
-  if (previewParam === "true" || previewParam === "voytart" || previewParam === "1") {
+  if (previewParam && isValidPreviewToken(previewParam)) {
     let targetUrl: URL;
     const existingLocale = getLocaleFromPathname(pathname);
     if (existingLocale) {
@@ -48,7 +49,12 @@ export default auth(function middleware(req) {
     }
 
     const res = NextResponse.redirect(targetUrl);
-    res.cookies.set("voytart_preview", "true", { path: "/", sameSite: "lax" });
+    res.cookies.set("voytart_preview", getPreviewToken(), {
+      path: "/",
+      sameSite: "lax",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+    });
     return res;
   }
 
